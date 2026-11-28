@@ -37,6 +37,25 @@ def wrap(draw, text, fnt, max_w):
     return lines
 
 
+def wrap_hanging(draw, text, fnt, first_w, rest_w):
+    """Greedy word wrap; first line fits first_w, the rest fit rest_w."""
+    words = text.split()
+    lines, cur = [], ""
+    limit = first_w
+    for w in words:
+        trial = (cur + " " + w).strip()
+        if draw.textlength(trial, font=fnt) <= limit:
+            cur = trial
+        else:
+            if cur:
+                lines.append(cur)
+            cur = w
+            limit = rest_w
+    if cur:
+        lines.append(cur)
+    return lines
+
+
 STORIES = [
     ("EU SUMMIT ENDS IN DEADLOCK",
      "After 12 hours in Brussels, EU leaders fail to agree the 2028-2034 "
@@ -103,24 +122,31 @@ def main():
         y0 = grid_top + row * row_h
         x1 = x0 + col_w
 
-        # story number
-        d.text((x0, y0), "%d." % (i + 1), font=num_f, fill=ACCENT)
-
-        # headline, wrapped, max 3 lines
-        lines = wrap(d, headline, head_f, col_w - 34)
-        y = y0 + 30
-        for ln in lines[:3]:
-            d.text((x0, y), ln, font=head_f, fill=INK)
+        # story number, inline with the headline's first line
+        # (was a line of its own: wasted ~30px per story and pushed
+        # every summary down; the hanging indent keeps the number
+        # attached to its headline instead)
+        num = "%d." % (i + 1)
+        num_w = d.textlength(num + " ", font=num_f)
+        lines = wrap_hanging(d, headline, head_f,
+                             col_w - num_w - 10, col_w)
+        y = y0
+        d.text((x0, y), num, font=num_f, fill=ACCENT)
+        for j, ln in enumerate(lines[:3]):
+            lx = x0 + num_w + 10 if j == 0 else x0
+            d.text((lx, y), ln, font=head_f, fill=INK)
             y += 33
 
         # thin divider under headline
         d.line([x0, y + 4, x1, y + 4], fill=(120, 120, 120), width=1)
         y += 16
 
-        # summary, wrapped, max 4 lines
+        # summary, wrapped, max 4 lines (28px leading: the inline
+        # number freed ~30px per story, so the body gets airier
+        # leading instead of leaving the slack at the row bottom)
         for ln in wrap(d, summary, body_f, col_w)[:4]:
             d.text((x0, y), ln, font=body_f, fill=(40, 40, 40))
-            y += 26
+            y += 28
 
     # Footer
     d.line([MARGIN, 958, W - MARGIN, 958], fill=RULE, width=1)
